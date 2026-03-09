@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Powels Cinema">
+    <title>Powels Cinema Manager</title>
+
+    <!-- PWA Manifest & Service Worker Injector -->
+    <script>
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="#000000"/><path d="M120 256A136 136 0 1 0 256 120a136.15 136.15 0 0 0-136 136zm136-80a80 80 0 1 1-80 80 80.09 80.09 0 0 1 80-80z" fill="#E30613"/><path d="M384 128h-32v256h32a64 64 0 0 0 0-128h-16v-64h16a64 64 0 0 0 0-128z" fill="#E30613"/></svg>`;
+        const iconBlob = new Blob([iconSvg], { type: 'image/svg+xml' });
+        const iconUrl = URL.createObjectURL(iconBlob);
+
+        const manifest = {
+            name: "Powels Cinema Cinematic Manager",
+            short_name: "Powels Cinema",
+            start_url: ".",
+            display: "standalone",
+            background_color: "#000000",
+            theme_color: "#E30613",
+            description: "Cinematic Wedding Production Manager",
+            icons: [{ src: iconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = manifestUrl;
+        document.head.appendChild(link);
+
+        const swCode = `
+            const CACHE_NAME = 'powels-cinema-v4';
+            self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE_NAME)));
+            self.addEventListener('fetch', (e) => e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request))));
+        `;
+        const swBlob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(swBlob);
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register(swUrl).catch(err => console.log('SW Reg Failed:', err));
+            });
+        }
+    </script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'canon': '#E30613',
+                        'canon-red': '#E30613',
+                        'canon-dark': '#8B0000'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Google Fonts & Material Symbols -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+
+    <style>
+        :root {
+            --bg-main: #000000;
+            --bg-surface: #111111;
+            --canon-red: #E30613;
+            --canon-dark: #8B0000;
+            --text-main: #F5F5F7;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .glass-panel {
+            background: rgba(17, 17, 17, 0.7);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .canon-gradient {
+            background: linear-gradient(135deg, var(--canon-red) 0%, var(--canon-dark) 100%);
+        }
+
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .icon-unfilled {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        .animate-fade-in { animation: fadeIn 0.3s ease-out forwards; }
+
+        @keyframes toastSlide {
+            from { transform: translate(-50%, -100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+        .animate-toast { animation: toastSlide 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        .shot-item {
+            transition: all 0.2s ease-in-out;
+            box-sizing: border-box; 
+        }
+
+        .ambient-bg {
+            position: fixed;
+            top: -20%;
+            left: -10%;
+            width: 70vw;
+            height: 70vw;
+            background: radial-gradient(circle, rgba(227,6,19,0.15) 0%, rgba(0,0,0,0) 70%);
+            z-index: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="root" class="h-screen w-screen overflow-hidden flex justify-center bg-black relative"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const Icon = ({ name, size = 24, filled = false, className = "" }) => (
+            <span 
+                className={`material-symbols-outlined ${!filled ? 'icon-unfilled' : ''} ${className}`} 
+                style={{ fontSize: size }}
+            >
+                {name}
+            </span>
+        );
+
+        const generateId = () => Math.random().toString(36).substr(2, 9);
+
+        // Utility: Format Date ke YYYY-MM-DD (mengamankan Local Timezone)
+        const formatDateYYYYMMDD = (dateObj) => {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        };
+
+        const formatIndoDateStr = (dateStr) => {
+            if (!dateStr) return '';
+            const [y, m, d] = dateStr.split('-');
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            return `${parseInt(d)} ${monthNames[parseInt(m)-1]} ${y}`;
+        };
+
+        // --- MASTER TEMPLATES METADATA ---
+        const templateMeta = {
+            "Nasional": { icon: "auto_awesome", desc: "Gaya elegan & umum" },
+            "Jawa": { icon: "temple_buddhist", desc: "Pakem & detail" },
+            "Minang": { icon: "mosque", desc: "Merah & meriah" },
+            "Chinese": { icon: "festival", desc: "Tradisi & kekeluargaan" },
+            "Cinematic Master": { icon: "movie_filter", desc: "Lengkap & mendetail" },
+            "Luxury Hotel": { icon: "domain", desc: "Elegan & megah" }
+        };
+
+        // --- MASTER TEMPLATES ---
+        const defaultTemplates = {
+            "Nasional": [
+                { name: "Establishing & Venue", items: ["Drone: Wide establishing shot gedung (High Angle)", "Drone: Point of Interest circling venue", "Time-lapse persiapan venue / awan", "Exterior building cinematic pan slow motion", "Detail Signage / Welcome Board focus pull", "Empty ceremony area symmetrical wide shot", "Macro shot: Invitation card flatlay", "Decoration details (flowers, lights, centerpieces)", "Wedding rings extreme macro shot (berputar)", "Wedding dress hanging by the window", "Suit & tie hanging close-up", "Ambient audio: Suasana sepi & kicau burung"] },
+                { name: "Preparation (Bride)", items: ["Dress hanging siluet dengan backlighting", "Slow pan on bridal shoes & jewelry", "Makeup artist applying blush/lipstick (Close-up)", "Bride looking into mirror (Focus shift reflection)", "Bridesmaids laughing together on bed (Candid slow-mo)", "Mother of bride helping with veil/dress", "Emotional portrait of the Bride (Mata berkaca-kaca)", "Detail tangan memegang bouquet", "Bride walking slow-mo to the door (Tracking behind)"] },
+                { name: "Preparation (Groom)", items: ["Suit jacket siluet di jendela", "Close-up tying tie/bowtie dengan tangan ayah", "Putting on watch & cufflinks (Macro)", "Groomsmen toast & cheers (Action shot)", "Groom looking out window (Silhouette slow pan)", "Slow-mo putting on suit jacket (Low angle)", "Groom portrait dynamic lighting", "Tepukan semangat dari Groomsmen di bahu"] },
+                { name: "First Look / Letter", items: ["Over the shoulder reading vow book", "Tear rolling down cheek (Macro slow-mo)", "Groom membelakangi kamera, gugup", "Bride berjalan perlahan mendekati Groom", "Tap on shoulder & Groom reaction (Multi-angle)", "Wide shot embracing / berpelukan", "Close up fingers intertwining (Pegangan tangan)"] },
+                { name: "Ceremony (Akad/Matrimony)", items: ["Tamu mulai datang & duduk (Candid)", "Groom entrance tracking shot (Gimbal)", "Pintu terbuka perlahan, siluet Bride muncul", "Bride walking down the aisle (Low angle tracking)", "Groom's reaction seeing bride (Mata berkaca-kaca)", "Parents' emotional reactions (Candid usap air mata)", "Vows / Ijab Kabul (Medium close-up wajah tegang)", "Ring exchange extreme close-up (Fokus ke cincin masuk)", "The Kiss / Sah moment celebration (Tepuk tangan meriah)", "Signing documents (Detail pena & kertas)", "Walking back down aisle (Petals thrown/Confetti)"] },
+                { name: "Reception & Party", items: ["Venue empty details (Candles lighting up, cake)", "Tamu VIP / Keluarga berbaur santai", "Grand entrance couple tracking shot (Lampu sorot)", "First dance wide (Center of ballroom)", "First dance tight (Ekspresi berpandangan)", "Parent dances (Pelukan erat & air mata)", "Cake cutting detail (Pisau memotong) & wide shot", "Wedding toast (Cheers glasses clinking)", "Guests dancing energetic shots (Handheld dinamis)", "Throwing bouquet action shot (Garis terbang bunga)", "Sparkler exit / Final farewell (Tracking backwards)"] }
+            ],
+            "Jawa": [
+                { name: "Persiapan & Detail", items: ["Detail Kebaya & Beskap gantung (Ambient light)", "Detail Keris & Blangkon (Macro pan)", "Rangkaian bunga melati (Fokus air menetes)", "Proses makeup paes ageng/putri (Detail dahi)", "Detail sanggul dan cunduk mentul bergoyang", "Suasana haru keluarga (Candid usap mata)", "Shot cincin kawin di atas elemen kayu/tradisional", "Portrait pengantin wanita senyum anggun"] },
+                { name: "Siraman & Midodareni", items: ["Pemasangan Bleketepe oleh Ayah (Bawah ke atas)", "Meracik air 7 rupa (Close up tangan & bunga turun)", "Sungkem mohon doa restu (Wide & Tight wajah ibu)", "Prosesi Siraman (Slow-mo air jatuh ke bahu)", "Ekspresi haru & tawa orang tua saat menyiram", "Gendongan Ayah ke Kamar (Tracking shot)", "Dulangan (Suapan terakhir sebelum puasa)", "Pemotongan rikmo (rambut) macro", "Suasana Midodareni (Keluarga berkumpul)", "Tilik nitik (Ibu CPP melihat CPW dari pintu)"] },
+                { name: "Akad Nikah", items: ["Kedatangan CPP & barisan seserahan (Wide pan)", "Close up detail isi baki seserahan", "Kalungan melati oleh Ibu CPW", "Wajah tegang CPP di meja Ijab", "Ijab Kabul (Jabat tangan erat - Macro)", "Wajah lega & senyum setelah kata SAH", "Pemasangan cincin (Slow motion)", "Pamer buku nikah (Senyum bahagia pasangan)", "Doa bersama (Wide & Low angle tangan menengadah)"] },
+                { name: "Panggih (Temu Manten)", items: ["Kembar Mayang dibawa masuk berdampingan", "Penyerahan Pisang Sanggan (Detail buah)", "Balangan Gantal (Lempar sirih - Action tracking)", "Injak Telur (Low angle saat telur pecah)", "Wijikan (Cuci kaki suami - Close up air & tangan)", "Sinduran (Berjalan ke pelaminan dibalut kain merah)", "Pangkuan (Timbang) oleh Ayah (Reaksi tawa)", "Kacar-kucur (Turunnya rezeki koin - Macro)", "Dulangan (Saling menyuapi nasi kuning)"] },
+                { name: "Sungkeman & Kirab", items: ["Sungkeman kepada kedua orang tua (Angle samping wajah)", "Detail tangan saling menggenggam kuat saat sungkem", "Isak tangis ibu & usapan di kepala", "Kirab Manten menuju pelaminan (Gimbal tracking mundur)", "Tari cucuk lampah/edan-edanan (Gerakan dinamis)", "Tamu memberikan selamat (Candid senyum tulus)", "Sesi foto tradisi keluarga besar di pelaminan (Wide)"] }
+            ],
+            "Minang": [
+                { name: "Persiapan & Detail", items: ["Suntiang anak daro macro shot (Pantulan cahaya)", "Detail songket & perhiasan (Gelang/Kalung/Cincin)", "Pakaian Saluak marapulai digantung", "Proses makeup Anak Daro (Fokus mata)", "Pemasangan Suntiang (Slow-mo beban di kepala)", "Dekorasi pelaminan bagonjong (Wide & detail ukiran)", "Portrait Anak Daro & Marapulai (Elegan & tegas)"] },
+                { name: "Malam Bainai", items: ["Suasana persiapan Malam Bainai (Ambient hangat)", "Pemasangan inai di kuku (Close-up tangan & daun)", "Suasana tangisan haru keluarga saat memberi restu", "Detail jari yang sudah di-inai (Fokus & un-fokus)", "Tari-tarian pengiring & musik tradisional", "Candid tawa bersama sahabat di kamar"] },
+                { name: "Manjapuik Marapulai & Akad", items: ["Rombongan keluarga berjalan membawa carano", "Penyambutan dengan Tari Gelombang (Action silat)", "Sirih dicarano (Close-up tangan mengambil sirih)", "Ketegangan sebelum Ijab Kabul (Over the shoulder)", "Prosesi Ijab Kabul & Penyerahan Mahar", "Wajah lega setelah sah (Nafas panjang)", "Pemasangan cincin & doa", "Sungkeman haru kepada tetua"] },
+                { name: "Resepsi / Basandiang", items: ["Tari Pasambahan & persembahan sirih (Kostum cerah)", "Marapulai & Anak Daro berjalan ke pelaminan", "Tari Piring (Action tracking shot, pecahan kaca)", "Momen penari menginjak piring (Slow-mo extreme)", "Makan Bajamba (Makan bersama adat di lantai)", "Candid tawa tamu & keluarga berinteraksi", "Kemegahan pelaminan penuh (Ultra wide)"] }
+            ],
+            "Chinese": [
+                { name: "Preparation & Details", items: ["Cheongsam / Qipao detail gantung (Merah menyala)", "Double happiness (Shuang Xi) symbols di kaca/pintu", "Red envelopes (Angpao) flatlay & perhiasan emas", "Jewelry & Gold macro shots (Pantulan kilau)", "Makeup preparation (Cermin & kuas)", "Bridesmaids in matching robes (Tawa candid)", "Groom fixing tie/bowtie & memakai jas"] },
+                { name: "Gate Crashing (Jemput Pengantin)", items: ["Groom arriving with groomsmen (Action/Energetik)", "Haggling at the door (Tawa lebar & teriakan)", "Playing games with bridesmaids (Pushups/Hukuman)", "Handing over thick Angpao through the door crack", "Reading declaration of love (Over the shoulder)", "Groom sees bride for the first time (Reaction/Mata terbelalak)", "Eating misua/ronde bersama (Close up sendok)", "Kissing bride's forehead & pemasangan sepatu"] },
+                { name: "Tea Ceremony (Teapai)", items: ["Preparing the tea set (Macro tuangan air panas)", "Kneeling to parents/elders (Wide shot keluarga)", "Pouring and serving tea detail (Uap teh terlihat)", "Elders drinking tea (Senyum bangga)", "Receiving Angpao / Gold jewelry (Handover detail)", "Putting on gold bracelets to the bride (Close-up leher/tangan)", "Emotional hugs & tangisan bahagia", "Family portraits (Formasi lengkap)"] },
+                { name: "Holy Matrimony & Reception", items: ["Vows & Ring exchange at Venue/Church", "First Kiss (Multiple angles, dari jauh & dekat)", "Walking down the aisle (Cheering & kelopak bunga)", "Grand entrance to reception (Pintu terbuka megah)", "Yam Seng (Toast) cheering loud (Long continuous shot berkeliling)", "Ekspresi urat leher saat teriak Yam Seng", "Cake cutting & First Dance (Lampu redup romantik)", "Table to table mingling (Candid tamu minum wine)", "Sparkler/Confetti closing (Slow motion)"] }
+            ],
+            "Cinematic Master": [
+                { name: "Location & B-Roll", items: ["Drone establishing venue (Fly-through / Cinematic orbit)", "Wide shot lokasi acara (Symmetry & Lead lines)", "Detail arsitektur gedung / tekstur alam", "Close up bunga dekorasi ditiup angin", "Detail cincin pernikahan (Macro rotasi)", "Detail tekstur gaun pengantin (Focus pull)", "Detail bahan jas pengantin pria", "Slow motion ambience venue (Cahaya masuk jendela)"] },
+                { name: "Preparation (Pacing Lambat)", items: ["Makeup pengantin wanita close up (Mata & bibir)", "Hair styling pengantin (Hairspray kabut siluet)", "Pengantin melihat diri di cermin (Transisi fokus)", "Bridesmaid membantu merapikan ujung gaun", "Detail tangan memasang anting/kalung", "Pengantin memakai sepatu (Angle rendah)", "Portrait pengantin di dekat jendela (Rembrandt lighting)", "Slow motion berjalan di lorong panjang (Tracking)"] },
+                { name: "Preparation Pria", items: ["Pengantin pria memakai jas (Aksi dinamis)", "Close up tangan memasang cufflink", "Fokus pada jam tangan mahal berdetik", "Memakai sepatu kulit (Tali diikat)", "Groomsmen merapikan kerah pengantin", "Portrait pengantin pria di jendela (Moody/Kontras)", "Tracking shot berjalan menuju lokasi (Keren/Cool)"] },
+                { name: "Emotion & Vows", items: ["Audio: Rekam suara nafas tegang", "Pengantin pria menunggu (Bahu naik turun)", "Langkah kaki pengantin wanita mendekat (Detail sepatu)", "Reaksi berbalik badan pengantin pria (Air mata)", "Pelukan pertama pasangan (Extreme close up mata tertutup)", "Pegangan tangan saling meremas", "Membaca janji pernikahan (Gemetar)", "Momen sah & kelegaan massal"] },
+                { name: "Couple Session (Golden Hour)", items: ["Couple berjalan di padang rumput/taman (Wide)", "Pegangan tangan ditarik perlahan (Slow-mo)", "Close up senyum pasangan (Lensa tele portrait)", "Wide shot pasangan dengan landscape alam", "Matahari terbenam menembus di antara wajah (Lens flare)", "Angin meniup veil (Tudung pengantin)"] },
+                { name: "Cinematic Closing", items: ["Couple berjalan menembus kerumunan (Tracking backwards)", "Confetti meledak jatuh di rambut (120fps slow-mo)", "Silhouette pasangan berciuman (Sunset)", "Fade out to wide shot venue malam hari"] }
+            ],
+            "Luxury Hotel": [
+                { name: "Grand Opening", items: ["Drone establishing kemegahan eksterior hotel", "Mobil pengantin mewah tiba di lobby", "Interior lobby shot (Lantai marmer mengkilap)", "Detail chandelier ballroom raksasa (Pan down)", "Detail dekorasi luxury (Bunga impor, kristal, lighting)"] },
+                { name: "Elegant Preparation", items: ["Makeup pengantin di Presidential Suite", "Gaun pengantin desainer digantung di tengah kaca", "Pengantin pria merapikan Tuxedo", "Detail cufflink, jam tangan mewah, dan parfum", "Portrait elegan pengantin dengan city-view"] },
+                { name: "Grand Entrance", items: ["Pintu ballroom setinggi 5 meter terbuka", "Pengantin masuk dengan gaun mekar", "Tamu menyambut berdiri (Standing ovation candid)", "Confetti & bunga jatuh (Slow-mo 4K)", "Spotlight tracking couple di tengah kegelapan"] },
+                { name: "Luxury Reception", items: ["First dance di tengah lantai dansa LED", "Wedding kiss dengan Pyrotechnic / Cold Sparkler menyala", "Kue pengantin raksasa (Tilt up) & pemotongan", "Wedding toast (Gelas kristal beradu)", "Live orchestra & penyanyi (Wide stage shot)", "Tamu berdansa dengan gaun malam (Cinematic blur)"] }
+            ]
+        };
+
+        const createDemoProject = (client, venue, templateName, doneRatio) => {
+            const templateToUse = defaultTemplates[templateName] || defaultTemplates["Nasional"];
+            const newShotlist = JSON.parse(JSON.stringify(templateToUse)).map(cat => ({
+                ...cat,
+                items: cat.items.map(iText => ({
+                    id: generateId(), text: iText, done: Math.random() < doneRatio
+                }))
+            }));
+            const allItems = newShotlist.flatMap(c => c.items);
+            const progress = Math.round((allItems.filter(i => i.done).length / allItems.length) * 100);
+            
+            // Tanggal Demo dalam bulan ini agar terlihat di kalender
+            const d = new Date();
+            d.setDate(d.getDate() + (Math.floor(Math.random() * 14) - 7)); // -7 sd +7 hari dari sekarang
+
+            return { id: generateId(), title: `${client} Cinematic`, client, date: formatDateYYYYMMDD(d), venue, progress, template: templateName, shotlist: newShotlist };
+        };
+
+        const App = () => {
+            const [currentView, setCurrentView] = useState('main'); 
+            const [projects, setProjects] = useState([]);
+            const [selectedProject, setSelectedProject] = useState(null);
+            
+            // Custom Templates
+            const [customTemplates, setCustomTemplates] = useState({});
+
+            // Modal States
+            const [showAddModal, setShowAddModal] = useState(false);
+            const [previewTemplateKey, setPreviewTemplateKey] = useState(null);
+            const [showBuilderModal, setShowBuilderModal] = useState(false);
+            const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+            const [toastMsg, setToastMsg] = useState('');
+            
+            // Form State
+            const [formData, setFormData] = useState({ client: '', date: '', venue: '', template: 'Cinematic Master' });
+
+            // Builder States
+            const [importText, setImportText] = useState('');
+            const [templateName, setTemplateName] = useState('');
+            const [categories, setCategories] = useState([{ id: generateId(), name: '', text: '' }]);
+
+            // Custom Shot On-The-Fly State
+            const [addShotText, setAddShotText] = useState('');
+            const [activeAddShotCat, setActiveAddShotCat] = useState(null);
+
+            // Calendar States
+            const [calendarMonth, setCalendarMonth] = useState(new Date());
+            const [calendarSelectedDate, setCalendarSelectedDate] = useState(formatDateYYYYMMDD(new Date()));
+
+            const showToast = (msg) => {
+                setToastMsg(msg);
+                setTimeout(() => setToastMsg(''), 3000);
+            };
+
+            // Kombinasikan template bawaan & custom
+            const allTemplates = { ...defaultTemplates, ...customTemplates };
+            const allMeta = { ...templateMeta };
+            Object.keys(customTemplates).forEach(k => {
+                if (!allMeta[k]) allMeta[k] = { icon: "star", desc: "Custom Template" };
+            });
+
+            // Load Data
+            useEffect(() => {
+                const savedProjects = localStorage.getItem('powels_cinema_data_v4');
+                if (savedProjects) {
+                    setProjects(JSON.parse(savedProjects));
+                } else {
+                    setProjects([
+                        createDemoProject("Budi & Lestari", "Ritz Carlton", "Cinematic Master", 0.85),
+                        createDemoProject("Agus & Siti", "Ambarrukmo", "Jawa", 0.40)
+                    ]);
+                }
+
+                const savedCustomTemplates = localStorage.getItem('powels_cinema_custom_templates');
+                if (savedCustomTemplates) {
+                    setCustomTemplates(JSON.parse(savedCustomTemplates));
+                }
+            }, []);
+
+            // Save Projects
+            useEffect(() => {
+                if (projects.length > 0) {
+                    localStorage.setItem('powels_cinema_data_v4', JSON.stringify(projects));
+                } else {
+                    localStorage.removeItem('powels_cinema_data_v4');
+                }
+            }, [projects]);
+
+            // Save Custom Templates
+            useEffect(() => {
+                if (Object.keys(customTemplates).length > 0) {
+                    localStorage.setItem('powels_cinema_custom_templates', JSON.stringify(customTemplates));
+                }
+            }, [customTemplates]);
+
+            const calculateProgress = (shotlist) => {
+                const all = shotlist.flatMap(c => c.items);
+                if (all.length === 0) return 0;
+                const done = all.filter(i => i.done).length;
+                return Math.round((done / all.length) * 100);
+            };
+
+            const handleGenerateDummy = () => {
+                const names = ["Budi & Lestari", "Agus & Siti", "Rizky & Nisa", "Dimas & Putri", "Fajar & Dinda", "Hendra & Maya", "Wahyu & Sari", "Irfan & Amalia", "Reza & Ayu", "Diki & Clara"];
+                const venues = ["Ritz Carlton Jakarta", "Hotel Mulia Senayan", "Ayana Midplaza", "Plataran Menteng", "Grand City Surabaya", "Pakuwon Imperial", "Shangri-La Hotel", "Taman Bhagawan Bali"];
+                
+                const randomName = names[Math.floor(Math.random() * names.length)];
+                const randomVenue = venues[Math.floor(Math.random() * venues.length)];
+                
+                const d = new Date();
+                d.setDate(d.getDate() + Math.floor(Math.random() * 60) + 1); // 1 sampai 60 hari ke depan
+                const randomDate = formatDateYYYYMMDD(d);
+
+                setFormData(prev => ({ ...prev, client: randomName, venue: randomVenue, date: randomDate }));
+                showToast("Data Dummy Berhasil Terisi!");
+            };
+
+            const handleAddProject = (e) => {
+                e.preventDefault();
+                if (!formData.client.trim()) return;
+
+                const templateToUse = allTemplates[formData.template] || allTemplates["Cinematic Master"];
+
+                const newProj = {
+                    id: generateId(),
+                    title: `${formData.client} Cinematic`,
+                    client: formData.client,
+                    date: formData.date || formatDateYYYYMMDD(new Date()),
+                    venue: formData.venue || 'TBA',
+                    progress: 0,
+                    template: formData.template,
+                    shotlist: JSON.parse(JSON.stringify(templateToUse)).map(cat => ({
+                        ...cat, items: cat.items.map(iText => ({ id: generateId(), text: typeof iText === 'string' ? iText : iText.text, done: false }))
+                    }))
+                };
+
+                setProjects([newProj, ...projects]);
+                setFormData({ client: '', date: '', venue: '', template: formData.template });
+                setShowAddModal(false);
+                showToast('Project baru berhasil dibuat!');
+            };
+
+            const toggleShot = (projectId, itemId) => {
+                setProjects(prevProjects => prevProjects.map(p => {
+                    if (p.id !== projectId) return p;
+                    const newShotlist = p.shotlist.map(cat => ({
+                        ...cat,
+                        items: cat.items.map(i => i.id === itemId ? { ...i, done: !i.done } : i)
+                    }));
+                    return { ...p, shotlist: newShotlist, progress: calculateProgress(newShotlist) };
+                }));
+            };
+            
+            const submitNewCustomShot = (projectId, catIdx) => {
+                if (!addShotText.trim()) return;
+
+                setProjects(prevProjects => prevProjects.map(p => {
+                    if (p.id !== projectId) return p;
+                    const newShotlist = [...p.shotlist];
+                    newShotlist[catIdx].items.push({
+                        id: generateId(),
+                        text: addShotText.trim(),
+                        done: false
+                    });
+                    return { ...p, shotlist: newShotlist, progress: calculateProgress(newShotlist) };
+                }));
+
+                setAddShotText('');
+                setActiveAddShotCat(null);
+                showToast("Shot Tambahan Disimpan!");
+            };
+
+            const confirmDelete = () => {
+                if (!deleteConfirmId) return;
+                const filtered = projects.filter(p => p.id !== deleteConfirmId);
+                setProjects(filtered);
+                
+                setDeleteConfirmId(null);
+                setCurrentView('main');
+                showToast('Project berhasil dihapus!');
+            };
+
+            const exportToTxt = (project) => {
+                let txt = `🎥 CINEMATIC WEDDING: ${project.title}\n`;
+                txt += `📑 Adat/Template: ${project.template || 'Nasional'}\n`;
+                txt += `📅 Tanggal: ${project.date}\n`;
+                txt += `📍 Venue: ${project.venue}\n`;
+                txt += `📊 Progress: ${project.progress}%\n\n`;
+
+                project.shotlist.forEach(cat => {
+                    txt += `[ ${cat.name.toUpperCase()} ]\n`;
+                    cat.items.forEach(item => {
+                        txt += `${item.done ? '✅' : '❌'} ${item.text}\n`;
+                    });
+                    txt += `\n`;
+                });
+
+                const textArea = document.createElement("textarea");
+                textArea.value = txt;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    showToast('Teks Shotlist disalin ke Clipboard!');
+                } catch (err) {
+                    showToast('Gagal menyalin text.');
+                }
+                document.body.removeChild(textArea);
+            };
+
+            // ---- KOMPONEN VIEWS ----
+
+            const renderCalendarView = () => {
+                const year = calendarMonth.getFullYear();
+                const month = calendarMonth.getMonth();
+        
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const firstDayOfMonth = new Date(year, month, 1).getDay();
+        
+                const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                const dayNames = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+        
+                const handlePrevMonth = () => setCalendarMonth(new Date(year, month - 1, 1));
+                const handleNextMonth = () => setCalendarMonth(new Date(year, month + 1, 1));
+                const handleGoToToday = () => {
+                    setCalendarMonth(new Date());
+                    setCalendarSelectedDate(formatDateYYYYMMDD(new Date()));
+                };
+        
+                const blanks = Array(firstDayOfMonth).fill(null);
+                const days = Array.from({length: daysInMonth}, (_, i) => new Date(year, month, i + 1));
+        
+                const getProjectsForDate = (dateStr) => projects.filter(p => p.date === dateStr);
+        
+                return (
+                    <div className="h-full w-full overflow-y-auto no-scrollbar pt-14 pb-32 px-6 animate-fade-in relative z-10">
+                        <header className="mb-8 flex items-center justify-between">
+                            <div>
+                                <h1 className="text-3xl font-black tracking-tight text-white leading-tight">Jadwal</h1>
+                                <p className="text-xs font-bold text-canon uppercase tracking-[0.2em] mt-1">Calendar & Planning</p>
+                            </div>
+                            <div className="w-14 h-14 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
+                                <Icon name="calendar_month" filled size={28} className="text-canon-red" />
+                            </div>
+                        </header>
+        
+                        <div className="bg-[#111] p-5 rounded-[28px] border border-white/10 mb-6 shadow-[0_10px_30px_rgba(227,6,19,0.05)]">
+                            {/* Controls */}
+                            <div className="flex justify-between items-center mb-6">
+                                <button onClick={handlePrevMonth} className="w-10 h-10 rounded-full flex items-center justify-center bg-white/5 hover:bg-white/10 text-white transition-colors">
+                                    <Icon name="chevron_left" />
+                                </button>
+                                <div className="text-center">
+                                    <h2 className="text-lg font-black leading-tight text-white">{monthNames[month]} {year}</h2>
+                                    <button onClick={handleGoToToday} className="text-[10px] font-bold text-canon-red uppercase tracking-widest mt-1 hover:text-white transition-colors">Hari Ini</button>
+                                </div>
+                                <button onClick={handleNextMonth} className="w-10 h-10 rounded-full flex items-center justify-center bg-white/5 hover:bg-white/10 text-white transition-colors">
+                                    <Icon name="chevron_right" />
+                                </button>
+                            </div>
+        
+                            {/* Grid Header */}
+                            <div className="grid grid-cols-7 gap-1 mb-3">
+                                {dayNames.map(day => (
+                                    <div key={day} className="text-center text-[10px] font-black text-gray-500 uppercase tracking-widest">{day}</div>
+                                ))}
+                            </div>
+        
+                            {/* Grid Days */}
+                            <div className="grid grid-cols-7 gap-1">
+                                {blanks.map((_, i) => <div key={`blank-${i}`} className="h-10"></div>)}
+                                {days.map(date => {
+                                    const dateStr = formatDateYYYYMMDD(date);
+                                    const isSelected = dateStr === calendarSelectedDate;
+                                    const isToday = dateStr === formatDateYYYYMMDD(new Date());
+                                    const dayProjects = getProjectsForDate(dateStr);
+                                    const hasEvent = dayProjects.length > 0;
+        
+                                    return (
+                                        <button
+                                            key={dateStr}
+                                            onClick={() => setCalendarSelectedDate(dateStr)}
+                                            className={`relative h-11 w-full flex items-center justify-center rounded-[14px] text-sm font-bold transition-all ${
+                                                isSelected ? 'bg-canon-red text-white shadow-[0_4px_12px_rgba(227,6,19,0.4)]'
+                                                : isToday ? 'border-2 border-canon-red text-canon-red bg-canon-red/10'
+                                                : 'text-gray-300 hover:bg-white/10'
+                                            }`}
+                                        >
+                                            {date.getDate()}
+                                            {hasEvent && !isSelected && (
+                                                <div className="absolute bottom-1.5 w-1.5 h-1.5 rounded-full bg-canon-red"></div>
+                                            )}
+                                            {hasEvent && isSelected && (
+                                                <div className="absolute bottom-1.5 w-1.5 h-1.5 rounded-full bg-white"></div>
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+        
+                        {/* Event List for Selected Date */}
+                        <div>
+                            <h3 className="text-sm font-bold text-white uppercase tracking-widest mb-4 flex items-center gap-2">
+                                <Icon name="event_note" size={18} className="text-canon-red" /> 
+                                Jadwal: {formatIndoDateStr(calendarSelectedDate)}
+                            </h3>
+        
+                            <div className="space-y-4">
+                                {getProjectsForDate(calendarSelectedDate).length === 0 ? (
+                                    <div className="text-center py-8 px-6 bg-black/40 rounded-[20px] border border-dashed border-white/10">
+                                        <Icon name="event_busy" size={32} className="text-gray-600 mb-2 mx-auto" />
+                                        <p className="text-gray-500 text-xs font-medium">Tidak ada agenda syuting di tanggal ini.</p>
+                                    </div>
+                                ) : getProjectsForDate(calendarSelectedDate).map(p => (
+                                    <div 
+                                        key={p.id}
+                                        onClick={() => { setSelectedProject(p); setCurrentView('detail'); }}
+                                        className="bg-[#111] border border-white/10 p-4 rounded-[20px] relative overflow-hidden active:scale-[0.98] transition-all cursor-pointer group hover:bg-[#161616] shadow-[0_4px_20px_rgba(0,0,0,0.5)]"
+                                    >
+                                        <div className="absolute top-0 left-0 w-1.5 h-full canon-gradient"></div>
+                                        <div className="flex justify-between items-center pl-3">
+                                            <div>
+                                                <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest bg-white/10 text-gray-300 mb-1.5 inline-block">
+                                                    {p.template || 'Nasional'}
+                                                </span>
+                                                <h4 className="text-base font-black text-white leading-tight mb-1">{p.client}</h4>
+                                                <p className="text-[11px] font-medium text-gray-400 flex items-center gap-1">
+                                                    <Icon name="location_on" size={12} /> {p.venue}
+                                                </p>
+                                            </div>
+                                            <div className="text-right flex flex-col items-end">
+                                                <div className="w-10 h-10 rounded-full bg-black/50 border border-white/5 flex items-center justify-center mb-1">
+                                                    <span className="text-xs font-black text-canon-red">{p.progress}%</span>
+                                                </div>
+                                                <Icon name="chevron_right" size={16} className="text-gray-600" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderBottomNav = () => (
+                <div className="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-40 px-6 pb-8 pt-4 bg-gradient-to-t from-black via-black/90 to-transparent pointer-events-none">
+                    <div className="glass-panel rounded-[24px] p-2 flex justify-between items-center pointer-events-auto shadow-[0_10px_40px_rgba(0,0,0,0.8)] border border-white/10 bg-black/50">
+                        {/* Kiri */}
+                        <div className="flex justify-around flex-1">
+                            <button 
+                                onClick={() => setCurrentView('main')}
+                                className={`flex flex-col items-center gap-1 p-2 rounded-[16px] transition-all w-[60px] ${currentView === 'main' ? 'text-white bg-white/10' : 'text-gray-500 hover:text-white'}`}
+                            >
+                                <Icon name="movie" filled={currentView === 'main'} />
+                                <span className="text-[9px] font-bold">Projects</span>
+                            </button>
+                            <button 
+                                onClick={() => setCurrentView('calendar')}
+                                className={`flex flex-col items-center gap-1 p-2 rounded-[16px] transition-all w-[60px] ${currentView === 'calendar' ? 'text-white bg-white/10' : 'text-gray-500 hover:text-white'}`}
+                            >
+                                <Icon name="calendar_month" filled={currentView === 'calendar'} />
+                                <span className="text-[9px] font-bold">Jadwal</span>
+                            </button>
+                        </div>
+                        
+                        {/* Tengah / Add Button */}
+                        <div className="relative -top-6 shrink-0 px-1 z-10">
+                            <button 
+                                onClick={() => setShowAddModal(true)}
+                                className="w-16 h-16 rounded-full canon-gradient flex items-center justify-center text-white shadow-[0_8px_32px_rgba(227,6,19,0.4)] active:scale-90 transition-transform border-4 border-[#0a0a0a]"
+                            >
+                                <Icon name="add" size={32} />
+                            </button>
+                        </div>
+
+                        {/* Kanan */}
+                        <div className="flex justify-around flex-1">
+                            <button 
+                                onClick={() => setCurrentView('settings')}
+                                className={`flex flex-col items-center gap-1 p-2 rounded-[16px] transition-all w-[60px] ${currentView === 'settings' ? 'text-white bg-white/10' : 'text-gray-500 hover:text-white'}`}
+                            >
+                                <Icon name="settings" filled={currentView === 'settings'} />
+                                <span className="text-[9px] font-bold">Settings</span>
+                            </button>
+                            
+                            {/* Dummy/Spacer Button for perfect center symmetry */}
+                            <div className="w-[60px] p-2 pointer-events-none opacity-0 flex flex-col items-center gap-1">
+                                <Icon name="circle" />
+                                <span className="text-[9px]">Space</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const renderDashboardView = () => {
+                const totalProgress = projects.length > 0 ? Math.round(projects.reduce((acc, p) => acc + p.progress, 0) / projects.length) : 0;
+                
+                return (
+                    <div className="h-full w-full overflow-y-auto no-scrollbar pt-14 pb-32 px-6 animate-fade-in relative z-10">
+                        <header className="mb-8 flex items-center justify-between">
+                            <div>
+                                <h1 className="text-3xl font-black tracking-tight text-white leading-tight">Powels Cinema</h1>
+                                <p className="text-xs font-bold text-canon uppercase tracking-[0.2em] mt-1">Director's Dashboard</p>
+                            </div>
+                            <div className="w-14 h-14 rounded-full canon-gradient flex items-center justify-center shadow-[0_0_20px_rgba(227,6,19,0.3)] border-2 border-white/20">
+                                <Icon name="videocam" filled size={28} className="text-white" />
+                            </div>
+                        </header>
+
+                        {/* Summary Widget */}
+                        <div className="mb-8 p-6 rounded-[28px] border border-white/10 relative overflow-hidden group">
+                            <div className="absolute inset-0 bg-gradient-to-br from-[#1c0103] to-[#0a0001] z-0"></div>
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-canon-red rounded-full mix-blend-screen filter blur-[50px] opacity-20 transition-opacity"></div>
+                            
+                            <div className="relative z-10 flex items-center justify-between">
+                                <div>
+                                    <p className="text-gray-400 text-xs font-semibold mb-1 uppercase tracking-widest">Active Schedule</p>
+                                    <h2 className="text-4xl font-black text-white">{projects.length} <span className="text-lg text-gray-500 font-medium">Projects</span></h2>
+                                </div>
+                                <div className="text-right">
+                                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full border-[4px] border-white/10 relative">
+                                        <div className="absolute inset-0 rounded-full border-[4px] border-transparent border-t-canon-red border-r-canon-red" style={{ transform: `rotate(${totalProgress * 3.6 - 45}deg)`, transition: 'transform 1s ease-out' }}></div>
+                                        <span className="text-sm font-black">{totalProgress}%</span>
+                                    </div>
+                                    <p className="text-[10px] font-bold text-gray-500 mt-2 uppercase tracking-widest">Avg Progress</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-between items-end mb-4 px-1">
+                            <h2 className="text-sm font-bold text-white uppercase tracking-widest">Project List</h2>
+                            <Icon name="sort" size={20} className="text-gray-500" />
+                        </div>
+
+                        <div className="space-y-4">
+                            {projects.length === 0 ? (
+                                <div className="text-center py-12 px-6 glass-panel rounded-[24px] border-dashed border border-white/10">
+                                    <Icon name="movie_edit" size={48} className="text-gray-600 mb-4 mx-auto" />
+                                    <p className="text-gray-400 text-sm font-medium">Workspace kosong.<br/>Tap tombol + untuk membuat project baru.</p>
+                                </div>
+                            ) : projects.map((p) => (
+                                <div 
+                                    key={p.id}
+                                    onClick={() => { setSelectedProject(p); setCurrentView('detail'); }}
+                                    className="bg-[#111] border border-white/10 p-5 rounded-[24px] relative overflow-hidden active:scale-[0.98] transition-all cursor-pointer group hover:bg-[#161616]"
+                                >
+                                    <div className="absolute top-0 left-0 w-1 h-full canon-gradient"></div>
+                                    
+                                    <div className="flex justify-between items-start mb-3 pl-2">
+                                        <div className="flex-1 pr-4">
+                                            <div className="flex items-center gap-2 mb-1.5">
+                                                <span className="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest bg-white/10 text-gray-300">
+                                                    {p.template || 'Nasional'}
+                                                </span>
+                                                <span className="text-[10px] font-bold text-gray-500">{p.date}</span>
+                                            </div>
+                                            <h3 className="text-lg font-bold text-white leading-tight truncate">{p.client}</h3>
+                                            <p className="text-xs text-gray-400 flex items-center gap-1 mt-1 truncate">
+                                                <Icon name="location_on" size={14} /> {p.venue}
+                                            </p>
+                                        </div>
+                                        <div className="bg-black/50 px-3 py-1.5 rounded-xl border border-white/5">
+                                            <span className="text-xs font-black text-canon-red">{p.progress}%</span>
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="w-full bg-black h-1.5 rounded-full overflow-hidden ml-2 w-[calc(100%-8px)]">
+                                        <div className="h-full canon-gradient transition-all duration-700" style={{ width: `${p.progress}%` }}></div>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderDetailView = () => {
+                const p = projects.find(proj => proj.id === selectedProject?.id);
+                if (!p) return null;
+
+                return (
+                    <div className="h-full w-full flex flex-col bg-black animate-slide-up z-40">
+                        {/* Header Fixed */}
+                        <header className="px-4 pt-14 pb-4 flex items-center justify-between bg-black/80 backdrop-blur-xl border-b border-white/10 sticky top-0 z-20">
+                            <button onClick={() => setCurrentView('main')} className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors">
+                                <Icon name="arrow_back" size={24} />
+                            </button>
+                            <div className="text-center flex-1 px-2 overflow-hidden">
+                                <p className="text-[9px] font-black uppercase tracking-[0.2em] text-canon">{p.template || 'Nasional'} Cinematic</p>
+                                <h2 className="text-sm font-bold truncate text-white">{p.client}</h2>
+                            </div>
+                            <button onClick={() => setDeleteConfirmId(p.id)} className="w-10 h-10 rounded-full flex items-center justify-center text-red-500 hover:bg-red-500/20 transition-colors">
+                                <Icon name="delete" size={20} />
+                            </button>
+                        </header>
+
+                        {/* Content */}
+                        <div className="flex-1 overflow-y-auto no-scrollbar px-5 pt-6 pb-40 relative z-10">
+                            <div className="mb-8 p-6 rounded-[24px] canon-gradient relative overflow-hidden shadow-[0_10px_30px_rgba(227,6,19,0.2)]">
+                                <div className="absolute -right-6 -top-6 opacity-10 transform rotate-12">
+                                    <Icon name="camera_roll" size={120} />
+                                </div>
+                                <h1 className="text-2xl font-black mb-1 tracking-tight leading-none">{p.title}</h1>
+                                <p className="text-xs font-medium text-white/80 flex items-center gap-1 mb-5">
+                                    <Icon name="event" size={14} /> {formatIndoDateStr(p.date)} • {p.venue}
+                                </p>
+                                <div className="flex items-center gap-3">
+                                    <div className="flex-1 bg-black/40 h-2 rounded-full overflow-hidden">
+                                        <div className="h-full bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)] transition-all duration-500" style={{ width: `${p.progress}%` }}></div>
+                                    </div>
+                                    <span className="text-sm font-black text-white">{p.progress}%</span>
+                                </div>
+                            </div>
+
+                            <div className="space-y-8">
+                                {p.shotlist.map((cat, idx) => {
+                                    const catProgress = Math.round((cat.items.filter(i=>i.done).length / cat.items.length) * 100);
+                                    
+                                    return (
+                                        <div key={idx}>
+                                            <div className="flex justify-between items-end mb-3 border-b border-white/10 pb-2 px-1">
+                                                <h3 className="text-xs font-black uppercase tracking-widest text-canon-red">{cat.name}</h3>
+                                                <span className="text-[10px] font-bold text-gray-500">{catProgress}%</span>
+                                            </div>
+                                            <div className="space-y-2.5">
+                                                {cat.items.map(item => (
+                                                    <div 
+                                                        key={item.id}
+                                                        onClick={() => toggleShot(p.id, item.id)}
+                                                        className={`shot-item p-4 rounded-[20px] flex items-center gap-3 cursor-pointer border border-solid ${
+                                                            item.done 
+                                                            ? 'bg-white/5 border-white/5 opacity-50' 
+                                                            : 'bg-[#151515] border-white/10 hover:bg-white/10'
+                                                        }`}
+                                                    >
+                                                        <div className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 border-2 transition-colors ${
+                                                            item.done 
+                                                            ? 'bg-canon border-canon text-white' 
+                                                            : 'border-gray-500 text-transparent'
+                                                        }`}>
+                                                            <Icon name="check" size={16} />
+                                                        </div>
+                                                        <span className={`text-sm font-medium leading-snug flex-1 transition-all ${
+                                                            item.done ? 'line-through text-gray-500' : 'text-gray-200'
+                                                        }`}>
+                                                            {item.text}
+                                                        </span>
+                                                    </div>
+                                                ))}
+
+                                                {/* Fitur Tambah Shot di Lapangan */}
+                                                {activeAddShotCat === idx ? (
+                                                    <div className="flex gap-2 mt-2 p-2 bg-white/5 rounded-[16px] border border-white/10 animate-fade-in">
+                                                        <input
+                                                            autoFocus
+                                                            type="text"
+                                                            placeholder="Ketik shot baru..."
+                                                            className="flex-1 bg-black border border-white/10 rounded-xl px-3 py-3 text-xs text-white focus:border-[#E30613] outline-none"
+                                                            value={addShotText}
+                                                            onChange={(e) => setAddShotText(e.target.value)}
+                                                            onKeyDown={(e) => { if (e.key === 'Enter') submitNewCustomShot(p.id, idx); }}
+                                                        />
+                                                        <button onClick={() => submitNewCustomShot(p.id, idx)} className="bg-[#E30613] text-white px-4 rounded-xl text-xs font-bold active:scale-95 transition-transform">Simpan</button>
+                                                        <button onClick={() => { setActiveAddShotCat(null); setAddShotText(''); }} className="bg-white/10 text-gray-400 px-3 rounded-xl text-xs font-bold hover:text-white">Batal</button>
+                                                    </div>
+                                                ) : (
+                                                    <button
+                                                        onClick={() => { setActiveAddShotCat(idx); setAddShotText(''); }}
+                                                        className="w-full mt-2 py-3 rounded-[16px] border border-dashed border-gray-700 text-gray-500 hover:text-white hover:bg-white/5 hover:border-gray-500 transition-all flex items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wider"
+                                                    >
+                                                        <Icon name="add" size={16} /> Tambah Shot Tambahan
+                                                    </button>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* Floating Export Button */}
+                        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 w-[90%] max-w-[350px]">
+                            <button 
+                                onClick={() => exportToTxt(p)}
+                                className="w-full py-4 rounded-full bg-white text-black font-black uppercase tracking-widest text-xs shadow-[0_10px_30px_rgba(255,255,255,0.2)] hover:scale-105 active:scale-95 transition-all flex justify-center items-center gap-2"
+                            >
+                                <Icon name="content_copy" size={18} /> Salin Text Script
+                            </button>
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderSettingsView = () => {
+                const handleExportJSON = () => {
+                    const dataStr = JSON.stringify(projects, null, 2);
+                    const blob = new Blob([dataStr], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `powels_cinema_backup_${new Date().getTime()}.json`;
+                    link.click();
+                };
+
+                const handleImportJSON = (e) => {
+                    e.preventDefault();
+                    try {
+                        const parsed = JSON.parse(importText);
+                        if (Array.isArray(parsed)) {
+                            setProjects(parsed);
+                            setImportText('');
+                            showToast('Workspace berhasil di-restore!');
+                            setCurrentView('main');
+                        } else {
+                            showToast('Format JSON tidak valid.');
+                        }
+                    } catch (err) {
+                        showToast('Gagal memproses JSON. Pastikan formatnya benar.');
+                    }
+                };
+
+                return (
+                    <div className="h-full w-full overflow-y-auto no-scrollbar pt-14 pb-32 px-6 animate-fade-in relative z-10">
+                        <header className="mb-10">
+                            <h1 className="text-3xl font-black tracking-tight mb-2">Settings</h1>
+                            <p className="text-gray-400 text-sm">Backup & Restore data Cinematic Anda.</p>
+                        </header>
+
+                        <div className="space-y-6">
+                            {/* Export Section */}
+                            <div className="bg-[#111] p-6 rounded-[28px] border border-white/10">
+                                <div className="w-12 h-12 rounded-full bg-canon-red/10 flex items-center justify-center mb-4 text-canon-red">
+                                    <Icon name="cloud_download" filled />
+                                </div>
+                                <h3 className="text-lg font-bold mb-1">Backup Workspace</h3>
+                                <p className="text-xs text-gray-400 mb-6 leading-relaxed">Unduh semua data project ke dalam file JSON. Simpan file ini dengan aman untuk pindah perangkat.</p>
+                                <button 
+                                    onClick={handleExportJSON}
+                                    className="w-full py-4 rounded-[16px] bg-white text-black font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform"
+                                >
+                                    <Icon name="download" size={20} /> Download JSON Backup
+                                </button>
+                            </div>
+
+                            {/* Import Section */}
+                            <div className="bg-[#111] p-6 rounded-[28px] border border-white/10">
+                                <div className="w-12 h-12 rounded-full bg-canon-red/10 flex items-center justify-center mb-4 text-canon-red">
+                                    <Icon name="cloud_upload" filled />
+                                </div>
+                                <h3 className="text-lg font-bold mb-1">Restore Data</h3>
+                                <p className="text-xs text-gray-400 mb-4 leading-relaxed">Paste isi file JSON backup Anda ke kotak di bawah untuk memulihkan data.</p>
+                                
+                                <form onSubmit={handleImportJSON}>
+                                    <textarea 
+                                        value={importText}
+                                        onChange={(e) => setImportText(e.target.value)}
+                                        placeholder='Paste JSON text here...'
+                                        className="w-full h-32 p-4 rounded-[16px] bg-black border border-white/10 text-xs font-mono text-white/80 mb-4 focus:border-canon outline-none transition-colors resize-none"
+                                    ></textarea>
+                                    <button 
+                                        type="submit"
+                                        disabled={!importText.trim()}
+                                        className="w-full py-4 rounded-[16px] canon-gradient text-white font-bold flex items-center justify-center gap-2 active:scale-95 transition-transform disabled:opacity-50 disabled:grayscale"
+                                    >
+                                        <Icon name="upload" size={20} /> Restore Workspace
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            // ---- KOMPONEN PREVIEW MODAL ----
+            const renderPreviewModal = () => {
+                if (!previewTemplateKey) return null;
+                const templateData = allTemplates[previewTemplateKey];
+
+                return (
+                    <div className="absolute inset-0 z-[110] bg-black/95 backdrop-blur-md p-4 flex flex-col justify-center animate-fade-in">
+                        <div className="bg-[#111] border border-white/20 rounded-[28px] overflow-hidden flex flex-col max-h-[85vh] shadow-[0_10px_40px_rgba(227,6,19,0.2)]">
+                            <div className="p-5 border-b border-white/10 flex justify-between items-center bg-black/50">
+                                <h3 className="text-lg font-black flex items-center gap-2">
+                                    <Icon name="visibility" className="text-canon-red"/> Preview: {previewTemplateKey}
+                                </h3>
+                                <button onClick={() => setPreviewTemplateKey(null)} className="w-8 h-8 flex justify-center items-center rounded-full bg-white/10 text-gray-400 hover:text-white transition-colors">
+                                    <Icon name="close" size={20}/>
+                                </button>
+                            </div>
+                            <div className="p-5 overflow-y-auto space-y-6 flex-1 no-scrollbar">
+                                {templateData.map((cat, idx) => (
+                                    <div key={idx}>
+                                        <h4 className="text-xs font-black text-canon-red uppercase tracking-widest border-b border-white/5 pb-1 mb-2">
+                                            {cat.name}
+                                        </h4>
+                                        <ul className="space-y-2">
+                                            {cat.items.map((item, i) => (
+                                                <li key={i} className="text-xs font-medium text-gray-300 flex items-start gap-2">
+                                                    <span className="text-gray-600 mt-0.5">•</span> 
+                                                    <span className="flex-1 leading-snug">{typeof item === 'string' ? item : item.text}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="p-4 bg-black/50 border-t border-white/10">
+                                <button 
+                                    onClick={() => {
+                                        setFormData({...formData, template: previewTemplateKey});
+                                        setPreviewTemplateKey(null);
+                                    }}
+                                    className="w-full py-3.5 rounded-full canon-gradient text-white font-bold text-sm shadow-lg active:scale-95 transition-transform"
+                                >
+                                    Gunakan Template Ini
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            // ---- KOMPONEN TEMPLATE BUILDER ----
+            const renderTemplateBuilderModal = () => {
+                if (!showBuilderModal) return null;
+
+                const addCategory = () => setCategories([...categories, { id: generateId(), name: '', text: '' }]);
+                const updateCategory = (id, field, value) => setCategories(categories.map(c => c.id === id ? { ...c, [field]: value } : c));
+                const removeCategory = (id) => categories.length > 1 ? setCategories(categories.filter(c => c.id !== id)) : showToast("Minimal harus ada 1 kategori");
+
+                const closeBuilder = () => {
+                    setShowBuilderModal(false);
+                    setTemplateName('');
+                    setCategories([{ id: generateId(), name: '', text: '' }]);
+                };
+
+                const saveTemplate = () => {
+                    if (!templateName.trim()) return showToast("Nama template wajib diisi");
+                    
+                    const formatted = categories.map(c => ({
+                        name: c.name.trim() || 'Kategori Umum',
+                        items: c.text.split('\n').map(line => line.trim()).filter(line => line.length > 0)
+                    })).filter(c => c.items.length > 0);
+
+                    if (formatted.length === 0) return showToast("Template masih kosong, isi minimal 1 shotlist");
+
+                    const newTemplateKey = templateName.trim();
+                    setCustomTemplates(prev => ({ ...prev, [newTemplateKey]: formatted }));
+                    setFormData(prev => ({ ...prev, template: newTemplateKey }));
+                    closeBuilder();
+                    showToast("Template Custom berhasil disimpan!");
+                };
+
+                return (
+                    <div className="absolute inset-0 z-[120] bg-black/95 backdrop-blur-md flex flex-col animate-slide-up">
+                        <header className="px-5 pt-14 pb-4 flex justify-between items-center border-b border-white/10 bg-black sticky top-0 z-20">
+                            <h3 className="text-xl font-black flex items-center gap-2">
+                                <Icon name="construction" className="text-canon-red"/> Buat Template
+                            </h3>
+                            <button onClick={closeBuilder} className="text-gray-400 hover:text-white">
+                                <Icon name="close" />
+                            </button>
+                        </header>
+
+                        <div className="flex-1 overflow-y-auto no-scrollbar p-5 pb-32">
+                            <div className="mb-6">
+                                <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-1 block">Nama Template</label>
+                                <input 
+                                    autoFocus type="text" value={templateName} onChange={e => setTemplateName(e.target.value)}
+                                    placeholder="Contoh: Prewedding Outdoor"
+                                    className="w-full p-4 rounded-[16px] bg-[#111] border border-white/20 text-white font-bold focus:border-canon-red outline-none transition-colors"
+                                />
+                            </div>
+
+                            <div className="space-y-6">
+                                {categories.map((cat, index) => (
+                                    <div key={cat.id} className="bg-[#111] p-4 rounded-[20px] border border-white/10 relative">
+                                        <button onClick={() => removeCategory(cat.id)} className="absolute top-3 right-3 text-gray-500 hover:text-red-500">
+                                            <Icon name="delete" size={20} />
+                                        </button>
+                                        
+                                        <div className="pr-8 mb-3">
+                                            <label className="text-[10px] font-bold text-canon-red uppercase tracking-widest ml-1 mb-1 block">Kategori {index + 1}</label>
+                                            <input 
+                                                type="text" value={cat.name} onChange={e => updateCategory(cat.id, 'name', e.target.value)}
+                                                placeholder="Cth: Persiapan Gedung"
+                                                className="w-full p-3 rounded-[12px] bg-black border border-white/10 text-white text-sm focus:border-canon-red outline-none"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-1 block">Daftar Shotlist (1 baris = 1 item)</label>
+                                            <textarea 
+                                                value={cat.text} onChange={e => updateCategory(cat.id, 'text', e.target.value)}
+                                                placeholder="Drone establishing shot&#10;Detail dekorasi meja&#10;Cincin macro shot"
+                                                className="w-full h-32 p-3 rounded-[12px] bg-black border border-white/10 text-white text-xs leading-relaxed focus:border-canon-red outline-none resize-none"
+                                            ></textarea>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+
+                            <button onClick={addCategory} className="w-full py-4 mt-4 rounded-[16px] border border-dashed border-gray-600 text-gray-400 font-bold text-sm flex justify-center items-center gap-2 hover:bg-white/5 hover:text-white transition-colors">
+                                <Icon name="add" size={20} /> Tambah Kategori Lain
+                            </button>
+                        </div>
+
+                        <div className="fixed bottom-0 left-0 right-0 p-5 bg-gradient-to-t from-black via-black to-transparent">
+                            <button onClick={saveTemplate} className="w-full py-4 rounded-full canon-gradient text-white font-black shadow-2xl active:scale-95 transition-transform">
+                                Simpan & Gunakan Template
+                            </button>
+                        </div>
+                    </div>
+                );
+            };
+
+            return (
+                <div className="h-full w-full max-w-md relative bg-black shadow-2xl overflow-hidden border-x border-white/10">
+                    <div className="ambient-bg"></div>
+                    
+                    {/* TOAST NOTIFICATION */}
+                    {toastMsg && (
+                        <div className="absolute top-8 left-1/2 -translate-x-1/2 z-[200] bg-white text-black px-5 py-3 rounded-full font-bold shadow-2xl flex items-center gap-2 text-sm animate-toast w-max max-w-[90%]">
+                            <Icon name="check_circle" filled className="text-canon-red" size={20} /> {toastMsg}
+                        </div>
+                    )}
+
+                    {/* CUSTOM DELETE CONFIRMATION MODAL */}
+                    {deleteConfirmId && (
+                        <div className="absolute inset-0 z-[150] flex items-center justify-center bg-black/80 backdrop-blur-sm p-6 animate-fade-in">
+                            <div className="bg-[#111] p-6 rounded-[32px] border border-white/20 text-center shadow-2xl w-full max-w-sm animate-slide-up">
+                                <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center text-red-500 mx-auto mb-4">
+                                    <Icon name="delete_forever" size={32} />
+                                </div>
+                                <h3 className="text-xl font-black mb-2 text-white">Hapus Project?</h3>
+                                <p className="text-sm text-gray-400 mb-6">Tindakan ini permanen. Semua data shotlist project ini akan hilang.</p>
+                                <div className="flex gap-3">
+                                    <button 
+                                        onClick={() => setDeleteConfirmId(null)} 
+                                        className="flex-1 py-3.5 rounded-[16px] bg-white/10 font-bold text-white hover:bg-white/20 transition-colors"
+                                    >
+                                        Batal
+                                    </button>
+                                    <button 
+                                        onClick={confirmDelete} 
+                                        className="flex-1 py-3.5 rounded-[16px] bg-canon-red font-bold text-white shadow-[0_4px_15px_rgba(227,6,19,0.4)] active:scale-95 transition-transform"
+                                    >
+                                        Hapus
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {renderPreviewModal()}
+                    {renderTemplateBuilderModal()}
+
+                    {/* RENDER VIEWS */}
+                    {currentView === 'main' && renderDashboardView()}
+                    {currentView === 'calendar' && renderCalendarView()}
+                    {currentView === 'detail' && renderDetailView()}
+                    {currentView === 'settings' && renderSettingsView()}
+
+                    {currentView !== 'detail' && renderBottomNav()}
+
+                    {/* Add Project Modal */}
+                    {showAddModal && !showBuilderModal && (
+                        <div className="absolute inset-0 z-50 flex flex-col justify-end bg-black/80 backdrop-blur-md p-4 animate-fade-in">
+                            <div className="bg-[#111] p-6 rounded-[32px] border border-white/20 animate-slide-up relative shadow-2xl max-h-[90vh] overflow-y-auto no-scrollbar">
+                                <button 
+                                    onClick={() => setShowAddModal(false)}
+                                    className="absolute top-5 right-5 w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-gray-400 hover:text-white z-10"
+                                >
+                                    <Icon name="close" size={18} />
+                                </button>
+                                
+                                <h3 className="text-xl font-black mb-6 flex items-center gap-2">
+                                    <Icon name="movie" filled className="text-canon" /> New Cinematic
+                                </h3>
+                                
+                                <form onSubmit={handleAddProject} className="space-y-4">
+                                    {/* BANNER AUTO FILL YANG LEBIH VISIBLE */}
+                                    <div className="bg-[rgba(227,6,19,0.1)] border border-[rgba(227,6,19,0.3)] rounded-[20px] p-4 flex items-center justify-between gap-3 relative overflow-hidden">
+                                        <div className="absolute -right-4 -top-4 opacity-10 pointer-events-none">
+                                            <Icon name="casino" size={80} />
+                                        </div>
+                                        <div className="relative z-10 flex-1">
+                                            <h4 className="text-xs font-black text-[#E30613] mb-1 flex items-center gap-1 uppercase tracking-widest">
+                                                <Icon name="bolt" size={14} filled /> Mode Testing
+                                            </h4>
+                                            <p className="text-[10px] text-gray-400 leading-snug">Isi form otomatis dengan data dummy acak.</p>
+                                        </div>
+                                        <button 
+                                            type="button" 
+                                            onClick={handleGenerateDummy} 
+                                            className="relative z-10 px-4 py-3 rounded-[14px] canon-gradient text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-[0_5px_15px_rgba(227,6,19,0.3)] active:scale-95 transition-transform shrink-0"
+                                        >
+                                            <Icon name="magic_button" size={18} /> Auto Fill
+                                        </button>
+                                    </div>
+
+                                    <div>
+                                        <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-1.5 block">Nama Klien / Pasangan</label>
+                                        <input 
+                                            autoFocus
+                                            type="text" 
+                                            value={formData.client}
+                                            onChange={e => setFormData({...formData, client: e.target.value})}
+                                            placeholder="Contoh: Budi & Lestari"
+                                            className="w-full p-4 rounded-[16px] bg-black border border-white/10 text-white font-medium focus:border-[#E30613] outline-none transition-colors"
+                                        />
+                                    </div>
+
+                                    {/* Template Selection */}
+                                    <div>
+                                        <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-2 block">
+                                            Pilih Template Shotlist <span className="text-canon-red">*</span>
+                                        </label>
+                                        <div className="grid grid-cols-2 gap-3">
+                                            {Object.keys(allTemplates).map(tmp => {
+                                                const isSelected = formData.template === tmp;
+                                                const meta = allMeta[tmp];
+                                                
+                                                return (
+                                                    <div key={tmp} className="relative">
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setFormData({...formData, template: tmp})}
+                                                            className={`w-full h-full p-4 rounded-[20px] text-left border transition-all duration-200 ${
+                                                                isSelected 
+                                                                ? 'bg-[rgba(227,6,19,0.15)] border-[#E30613]' 
+                                                                : 'bg-black/50 border-white/10 hover:bg-white/5'
+                                                            }`}
+                                                        >
+                                                            <div className="absolute top-3 right-3 flex flex-col gap-2 items-end">
+                                                                <div 
+                                                                    onClick={(e) => { e.stopPropagation(); setPreviewTemplateKey(tmp); }}
+                                                                    className="w-7 h-7 flex justify-center items-center rounded-full bg-black/60 text-gray-400 hover:text-white border border-white/10"
+                                                                >
+                                                                    <Icon name="visibility" size={16} />
+                                                                </div>
+                                                                {isSelected && (
+                                                                    <div className="text-[#E30613] animate-fade-in bg-black rounded-full">
+                                                                        <Icon name="check_circle" filled size={20} />
+                                                                    </div>
+                                                                )}
+                                                            </div>
+
+                                                            <Icon 
+                                                                name={meta.icon} 
+                                                                size={28} 
+                                                                className={`mb-3 transition-colors ${isSelected ? 'text-[#E30613]' : 'text-gray-400'}`} 
+                                                                filled={isSelected}
+                                                            />
+                                                            <h4 className={`text-sm font-black mb-1 pr-6 transition-colors leading-tight ${isSelected ? 'text-white' : 'text-gray-300'}`}>
+                                                                {tmp}
+                                                            </h4>
+                                                            <p className="text-[10px] font-medium text-gray-500 leading-tight">
+                                                                {meta.desc}
+                                                            </p>
+                                                        </button>
+                                                    </div>
+                                                );
+                                            })}
+                                            
+                                            {/* Tombol Buat Template Sendiri (Lebar Penuh) */}
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setTemplateName('');
+                                                    setCategories([{ id: generateId(), name: '', text: '' }]);
+                                                    setShowBuilderModal(true);
+                                                }}
+                                                className="col-span-2 relative p-4 rounded-[20px] text-left border border-dashed border-gray-600 bg-transparent hover:border-white/50 transition-all duration-200 flex flex-row justify-center items-center gap-3 text-gray-500 hover:text-white group min-h-[70px]"
+                                            >
+                                                <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-white/10 group-hover:scale-110 transition-all">
+                                                    <Icon name="add" size={24} />
+                                                </div>
+                                                <h4 className="text-sm font-black text-center">Buat Template Sendiri</h4>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-1.5 block">Tanggal</label>
+                                            <input 
+                                                type="date" 
+                                                value={formData.date}
+                                                onChange={e => setFormData({...formData, date: e.target.value})}
+                                                className="w-full p-4 rounded-[16px] bg-black border border-white/10 text-white font-medium focus:border-[#E30613] outline-none transition-colors"
+                                                style={{ colorScheme: 'dark' }}
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="text-[10px] font-bold text-gray-500 uppercase tracking-widest ml-1 mb-1.5 block">Venue</label>
+                                            <input 
+                                                type="text" 
+                                                value={formData.venue}
+                                                onChange={e => setFormData({...formData, venue: e.target.value})}
+                                                placeholder="Nama Gedung"
+                                                className="w-full p-4 rounded-[16px] bg-black border border-white/10 text-white font-medium focus:border-[#E30613] outline-none transition-colors"
+                                            />
+                                        </div>
+                                    </div>
+                                    
+                                    <div className="pt-4">
+                                        <button 
+                                            type="submit"
+                                            disabled={!formData.client.trim()}
+                                            className="w-full py-4 rounded-[16px] canon-gradient text-white font-black uppercase tracking-widest text-xs flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(227,6,19,0.3)] active:scale-95 transition-transform disabled:opacity-50 disabled:grayscale"
+                                        >
+                                            <Icon name="movie_creation" size={18} /> Buat Project
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
